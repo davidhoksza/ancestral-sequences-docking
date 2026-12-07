@@ -4,7 +4,10 @@
 Designs are discovered from data/input/ by their naming convention --
 prot_<round>_<index>.pdb, e.g. prot_1_1 (first round) or prot_2_29 (second
 round) -- so adding a new round or extending an existing one needs no code
-change. Pass explicit PDB paths to relax only a subset.
+change. Pass --round to relax just one round's designs (e.g. --round 3;
+repeat the flag for several rounds), or explicit PDB paths to relax an
+arbitrary subset. Add --skip-relaxed to leave out structures that already
+have all --nstruct relaxed models in --out-dir.
 
 Rosetta isn't installed natively on Windows, so by default this script wraps
 the call through WSL (`wsl bash -lc "..."`) and translates Windows paths to
@@ -82,6 +85,23 @@ def build_command(pdb_path, out_dir, scorefile, relax_bin, nstruct, use_wsl, con
     return ["wsl", "bash", "-lc", inner], None
 
 
+def expected_models(pdb_path, out_dir, nstruct):
+    """Relaxed model paths relax writes for pdb_path: <stem>_relaxed_0001.pdb ...
+
+    Exact names rather than a `<stem>_relaxed_*` glob, so prot_2_1 doesn't
+    pick up prot_2_10's models (see "Design naming" in CLAUDE.md).
+    """
+    return [out_dir / f"{pdb_path.stem}_relaxed_{i:04d}.pdb" for i in range(1, nstruct + 1)]
+
+
+def is_relaxed(pdb_path, out_dir, nstruct):
+    """True if all nstruct relaxed models of pdb_path exist and are non-empty."""
+    return all(
+        p.is_file() and p.stat().st_size > 0
+        for p in expected_models(pdb_path, out_dir, nstruct)
+    )
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -90,6 +110,12 @@ def main():
         "structures", nargs="*", type=Path,
         help="Specific PDB files to relax (default: every design in data/input/, "
              "i.e. all prot_<round>_<index>.pdb)",
+    )
+    parser.add_argument(
+        "--round", dest="rounds", type=int, action="append", metavar="N",
+        help="Relax only designs from design round N, i.e. prot_<N>_*.pdb in "
+             "data/input/ (e.g. --round 3). Repeatable: --round 1 --round 2. "
+             "Not combinable with explicit structure paths",
     )
     parser.add_argument("--relax-bin", default="relax",
                          help="Rosetta relax executable name/path (default: %(default)s)")
@@ -104,13 +130,38 @@ def main():
         help="Score filename per structure, written into --out-dir; {stem} is the "
              "input PDB's basename without extension (default: %(default)s)",
     )
+    parser.add_argument(
+        "--skip-relaxed", action="store_true",
+        help="Skip structures already relaxed, i.e. whose --nstruct models "
+             "(<stem>_relaxed_0001.pdb ... _<nstruct>.pdb) all exist, non-empty, in "
+             "--out-dir. Partially relaxed structures are re-run from scratch",
+    )
     args = parser.parse_args()
 
-    structures = args.structures or input_designs()
+    if args.structures and args.rounds:
+        parser.error("give either explicit structure paths or --round, not both")
+
+    structures = args.structures or input_designs(rounds=args.rounds)
     if not structures:
-        raise SystemExit(f"No prot_<round>_<index>.pdb designs found in {INPUT_DIR}")
+        where = (
+            f"No prot_<round>_<index>.pdb designs found in {INPUT_DIR}"
+            if args.rounds is None
+            else "No designs found in {} for round(s) {}".format(
+                INPUT_DIR, ", ".join(str(r) for r in args.rounds)
+            )
+        )
+        raise SystemExit(where)
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.skip_relaxed:
+        done = [p for p in structures if is_relaxed(p, args.out_dir, args.nstruct)]
+        structures = [p for p in structures if p not in done]
+        print(f"Skipping {len(done)} already-relaxed structure(s) "
+              f"({args.nstruct} models each in {args.out_dir}); "
+              f"{len(structures)} left to relax")
+        if not structures:
+            return
 
     for pdb_path in structures:
         scorefile = args.out_dir / args.scorefile_name.format(stem=pdb_path.stem)

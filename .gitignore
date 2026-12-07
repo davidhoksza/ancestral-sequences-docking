@@ -12,3 +12,7 @@ data/relax
 # PBS job-scheduler stdout/stderr on Metacentrum -- operational noise, not
 # scientific output (unlike data/**/*.log, which is tracked)
 metacentrum/logs/
+
+# Ad-hoc scratch work and one-off backups, not pipeline output
+temp/
+data/output/backup-1st-run.zip

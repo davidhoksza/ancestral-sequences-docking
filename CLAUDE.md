@@ -61,7 +61,8 @@ discovers them by globbing `data/input/`. The convention lives in one place,
 `scripts/paths.py`:
 
 - `DESIGN_GLOB` / `DESIGN_NAME_RE` — the `prot_<round>_<index>` pattern.
-- `input_designs()` — every design PDB in `data/input/`, naturally sorted. Used by step 2;
+- `input_designs(rounds=...)` — every design PDB in `data/input/`, naturally sorted,
+  optionally restricted to one or more design rounds (used by step 2's `--round`). Used by step 2;
   step 3 takes all of `data/input/` (designs *and* the 6c2u reference/NMR models), so it
   globs `*.pdb` instead.
 - `parse_design_name(name)` — `(round, index)`, or `None` for anything that isn't exactly a
@@ -87,8 +88,10 @@ steps read the files the earlier ones wrote rather than taking piped input.
    `--reference` / `--pattern` / `--out`.
 
 2. **`python scripts/02_relax_structures.py`** — runs Rosetta `relax` on every design in
-   `data/input/` (discovered via `paths.input_designs()`; pass explicit PDB paths as
-   positional arguments to relax only a subset), producing 5 relaxed models each plus a per-structure score table
+   `data/input/` (discovered via `paths.input_designs()`; pass `--round <N>` to relax only
+   that design round's structures — repeatable, e.g. `--round 1 --round 2` — or explicit PDB
+   paths as positional arguments to relax an arbitrary subset; the two are mutually
+   exclusive), producing 5 relaxed models each (`--nstruct`) plus a per-structure score table
    (`data/intermediate/relaxed/<stem>_score.sc`, via `-out:file:scorefile`, so different
    proteins' runs don't clobber a shared score file — override the naming with
    `--scorefile-name`), using the flags originally recovered from a Rosetta crash log (no
@@ -101,6 +104,11 @@ steps read the files the earlier ones wrote rather than taking piped input.
    `/home/<user>/miniconda3/envs/rosetta/bin/relax.cxx11threadserialization.linuxclangrelease`
    — see the `--relax-bin` example in the script's `--help`). `--conda-env` wraps the call in
    `conda run -n <env>` if relax lives in a conda environment.
+   `--skip-relaxed` skips every structure that is already relaxed, i.e. all `--nstruct`
+   models `<stem>_relaxed_0001.pdb` … `<stem>_relaxed_<nstruct>.pdb` exist (non-empty) in
+   `--out-dir`. Models are matched by exact name, not a `<stem>_relaxed_*` glob, so
+   `prot_2_1` isn't fooled by `prot_2_10`'s models. A partially relaxed structure (killed
+   run, or `--nstruct` raised since) counts as not relaxed and is re-run from scratch.
 
 3. **`python scripts/03_prepare_docking.py`** — for every PDB in `data/input/` and
    `data/intermediate/relaxed/`: converts it to `.pdbqt` in `data/intermediate/pdbqt/` if

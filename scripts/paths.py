@@ -78,12 +78,27 @@ def natural_key(name):
     )
 
 
-def input_designs(input_dir=INPUT_DIR):
-    """Every prot_<round>_<index>.pdb design in input_dir, naturally sorted."""
-    return sorted(
-        (p for p in Path(input_dir).glob(DESIGN_GLOB) if parse_design_name(p)),
-        key=natural_key,
-    )
+def input_designs(input_dir=INPUT_DIR, rounds=None):
+    """Every prot_<round>_<index>.pdb design in input_dir, naturally sorted.
+
+    rounds restricts the result to the given design round(s) -- an int or an
+    iterable of ints, matched against the <round> in prot_<round>_<index>.
+    Rounds with no designs on disk simply contribute nothing; the caller
+    decides whether an empty result is an error.
+    """
+    if rounds is None:
+        wanted = None
+    elif isinstance(rounds, int):
+        wanted = {rounds}
+    else:
+        wanted = {int(r) for r in rounds}
+
+    designs = []
+    for path in Path(input_dir).glob(DESIGN_GLOB):
+        parsed = parse_design_name(path)
+        if parsed and (wanted is None or parsed[0] in wanted):
+            designs.append(path)
+    return sorted(designs, key=natural_key)
 
 
 def rel(path):

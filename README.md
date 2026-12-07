@@ -73,7 +73,9 @@ exist.
 1. **Identify the motif** (`scripts/01_identify_motif.py`) — regex-search the reference
    structure's sequence for the Walker A pattern and record the matching residue ranges.
 2. **Relax structures** (`scripts/02_relax_structures.py`) — run Rosetta `relax` on every
-   ancestral design found in `data/input/`, producing 5 relaxed models each plus a score table. This serves two
+   ancestral design found in `data/input/` (or just one round's, with
+   `--round <N>`, or only the designs not relaxed yet, with `--skip-relaxed`),
+   producing 5 relaxed models each plus a score table. This serves two
    purposes: sampling whether alternate, lower-energy backbone/side-chain conformations
    change the docking outcome, and — more practically — resolving steric clashes. Some
    ancestral designs have clashes severe enough that `mk_prepare_receptor.py` (step 3)

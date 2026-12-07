@@ -1,0 +1,17 @@
+# AutoDock Vina configuration for ATP docking into prot_3_178_relaxed_0001
+receptor = data/intermediate/pdbqt/prot_3_178_relaxed_0001.pdbqt
+ligand = data/intermediate/pdbqt/atp.pdbqt
+
+center_x = -4.725
+center_y = -4.610
+center_z = -10.787
+
+size_x = 29.244
+size_y = 21.471
+size_z = 20.319
+
+out = data/output/vina_poses/prot_3_178_relaxed_0001_vina_output.pdbqt
+
+exhaustiveness = 4
+num_modes = 9
+energy_range = 4

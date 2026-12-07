@@ -1,0 +1,18 @@
+# AutoDock Vina configuration for ATP docking into prot_3_79_relaxed_0002_rigid
+receptor = data/intermediate/pdbqt/prot_3_79_relaxed_0002_rigid.pdbqt
+flex = data/intermediate/pdbqt/prot_3_79_relaxed_0002_flex.pdbqt
+ligand = data/intermediate/pdbqt/atp.pdbqt
+
+center_x = -1.184
+center_y = -4.788
+center_z = -12.478
+
+size_x = 31.848
+size_y = 18.710
+size_z = 22.539
+
+out = data/output/vina_poses/prot_3_79_relaxed_0002_flex_vina_output.pdbqt
+
+exhaustiveness = 4
+num_modes = 9
+energy_range = 4
